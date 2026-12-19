@@ -1,41 +1,37 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Mahabharata & Bhagavad Gita Verses</title>
-    <link rel="stylesheet" href="styles.css">
-    <style>
-        body {
-            width: 400px;
-            height: 350px;
-            text-align: center;
-            font-family: Arial, sans-serif;
-        }
-        .container {
-            padding: 10px;
-        }
-        button {
-            display: block;
-            width: 90%;
-            margin: 10px auto;
-            padding: 10px;
-            font-size: 16px;
-            cursor: pointer;
-        }
-    </style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Daily Gita &amp; Mahabharata Verses</title>
+  <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-    <div class="container">
-        <h1>📜 Sanskrit Verses</h1>
-        <div id="verse-container">
-            <p id="sanskrit">Loading...</p>
-            <p id="translation">Loading...</p>
-        </div>
-        <button id="new-verse">🔄 Get New Verse</button>
-        <button id="play-sanskrit">🎵 Play Sanskrit</button>
-        <button id="play-english">🔊 Play English</button>
+  <div class="container">
+    <h1>📜 Sanskrit Verses</h1>
+    <p id="verse-kind" class="verse-kind">Verse of the day</p>
+
+    <div id="verse-container" aria-live="polite">
+      <p id="sanskrit" lang="sa">Loading…</p>
+      <p id="translation">Loading…</p>
+      <p id="source" class="source"></p>
     </div>
-    <script src="popup.js"></script>
+
+    <p id="error-note" class="error-note" hidden>
+      Could not load the verses.
+      <button type="button" id="retry-load" class="link-button">Retry</button>
+    </p>
+
+    <div class="controls">
+      <button type="button" id="new-verse">🔄 New Verse</button>
+      <button type="button" id="play-sanskrit">🎵 Play Sanskrit</button>
+      <button type="button" id="play-english">🔊 Play English</button>
+      <button type="button" id="stop-audio" hidden>⏹ Stop</button>
+    </div>
+
+    <p id="audio-note" class="audio-note" aria-live="polite"></p>
+  </div>
+  <script src="verse-logic.js"></script>
+  <script src="popup.js"></script>
 </body>
 </html>
