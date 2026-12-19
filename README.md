@@ -47,3 +47,5 @@ Manifest V3 · JavaScript · HTML/CSS · Chrome Storage API · Web Speech API
 ## 💡 Why?
 
 A small, quiet ritual in a noisy browser — timeless wisdom in the place you already spend your day.
+
+Built by [Praneeth Gandi](https://github.com/gandipraneeth).
