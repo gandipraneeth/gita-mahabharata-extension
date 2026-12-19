@@ -84,6 +84,7 @@
           renderVerse(isNewDay);
           saveState(today, currentIndex);
           setControlsEnabled(true);
+          noteVoiceAvailability();
         });
       })
       .catch(function (error) {
@@ -174,7 +175,10 @@
   }
 
   function speak(text, preferredLangs, kind) {
-    if (!("speechSynthesis" in window)) {
+    if (
+      !("speechSynthesis" in window) ||
+      typeof SpeechSynthesisUtterance !== "function"
+    ) {
       els.audioNote.textContent =
         "Audio is not supported in this browser.";
       return;
@@ -184,34 +188,91 @@
     window.speechSynthesis.cancel();
 
     pickVoice(preferredLangs).then(function (voice) {
-      var utterance = new SpeechSynthesisUtterance(text);
+      var lang;
       if (voice) {
-        utterance.voice = voice;
-        utterance.lang = voice.lang;
+        lang = voice.lang;
         els.audioNote.textContent = "";
       } else {
-        utterance.lang = preferredLangs[0] === "sa" ? "hi-IN" : "en-US";
+        lang = preferredLangs[0] === "sa" ? "hi-IN" : "en-US";
         els.audioNote.textContent =
           kind === "sanskrit"
             ? "No Hindi/Sanskrit voice found on this device; playback may be silent or use a default voice."
             : "No English voice found on this device; playback may be silent or use a default voice.";
       }
-      utterance.rate = 0.9;
 
-      utterance.onstart = function () {
-        speaking = true;
-        els.stopAudio.hidden = false;
-      };
-      utterance.onend = finishSpeaking;
-      utterance.onerror = function (event) {
-        finishSpeaking();
-        if (event && event.error && event.error !== "interrupted" && event.error !== "canceled") {
-          els.audioNote.textContent =
-            "Audio playback ran into a problem (" + event.error + ").";
-        }
-      };
+      // Some browsers (notably desktop Chrome) cut off long utterances
+      // after roughly 15 seconds, so speak the text in short chunks.
+      var chunks = chunkText(text, 180);
+      speaking = true;
+      els.stopAudio.hidden = false;
+      speakChunk(chunks, 0, voice, lang);
+    });
+  }
 
-      window.speechSynthesis.speak(utterance);
+  function speakChunk(chunks, index, voice, lang) {
+    if (!speaking || index >= chunks.length) {
+      finishSpeaking();
+      return;
+    }
+    var utterance = new SpeechSynthesisUtterance(chunks[index]);
+    if (voice) utterance.voice = voice;
+    utterance.lang = lang;
+    utterance.rate = 0.9;
+    utterance.onend = function () {
+      speakChunk(chunks, index + 1, voice, lang);
+    };
+    utterance.onerror = function (event) {
+      finishSpeaking();
+      if (event && event.error && event.error !== "interrupted" && event.error !== "canceled") {
+        els.audioNote.textContent =
+          "Audio playback ran into a problem (" + event.error + ").";
+      }
+    };
+    window.speechSynthesis.speak(utterance);
+  }
+
+  // Split text into chunks of at most maxLen characters, preferring
+  // sentence boundaries, then spaces, so chunks never split a word
+  // unless a single word is longer than maxLen.
+  function chunkText(text, maxLen) {
+    var clean = String(text || "").replace(/\s+/g, " ").trim();
+    if (!clean) return [];
+    var chunks = [];
+    var rest = clean;
+    while (rest.length > maxLen) {
+      var windowText = rest.slice(0, maxLen);
+      var cut = Math.max(
+        windowText.lastIndexOf("।"),
+        windowText.lastIndexOf("."),
+        windowText.lastIndexOf("!"),
+        windowText.lastIndexOf("?"),
+        windowText.lastIndexOf(";")
+      );
+      if (cut < maxLen * 0.4) cut = windowText.lastIndexOf(" ");
+      if (cut <= 0) cut = maxLen;
+      chunks.push(rest.slice(0, cut + 1).trim());
+      rest = rest.slice(cut + 1).trim();
+    }
+    if (rest) chunks.push(rest);
+    return chunks.filter(Boolean);
+  }
+
+  // Tell the user up front (not only after pressing Play) when this
+  // device has no Hindi/Sanskrit voice for the Sanskrit audio.
+  function noteVoiceAvailability() {
+    if (
+      !("speechSynthesis" in window) ||
+      typeof SpeechSynthesisUtterance !== "function"
+    ) {
+      els.audioNote.textContent =
+        "Audio is not supported in this browser.";
+      return;
+    }
+    pickVoice(["sa", "hi"]).then(function (voice) {
+      if (!voice && !speaking) {
+        els.audioNote.textContent =
+          "No Hindi/Sanskrit voice found on this device; Sanskrit audio may be silent or use a default voice.";
+      }
     });
   }
 
