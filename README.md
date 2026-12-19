@@ -26,7 +26,7 @@ A Chrome extension that brings you a daily verse from the **Bhagavad Gita** and 
 This is a Manifest V3 extension and runs in:
 
 - **Chromium family** — Chrome, Edge, Brave, Opera (and other Chromium browsers): load unpacked as above.
-- **Firefox 109+** (desktop and Android): the manifest declares a Firefox add-on ID, so the same folder loads in Firefox. For a quick try, open `about:debugging` → *This Firefox* → *Load Temporary Add-on* and pick `manifest.json` (temporary installs are removed when Firefox closes). For a permanent install, the add-on must be signed through Mozilla's add-on distribution (AMO).
+- **Firefox 140+** on desktop and **Firefox for Android 142+**: the manifest declares a Firefox add-on ID with those minimum versions, so the same folder loads in Firefox. For a quick try, open `about:debugging` → *This Firefox* → *Load Temporary Add-on* and pick `manifest.json` (temporary installs are removed when Firefox closes). For a permanent install, the add-on must be signed through Mozilla's add-on distribution (AMO).
 - **Safari** is not supported directly: Safari extensions must be converted and packaged with Xcode (Apple's `safari-web-extension-converter`), which is a separate build step this project does not ship.
 
 The popup adapts to narrow windows, phone screens, and high browser zoom: long Sanskrit lines wrap and scroll inside the verse card, and buttons stay comfortable touch targets.

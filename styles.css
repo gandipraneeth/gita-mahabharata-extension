@@ -27,7 +27,8 @@ h1 {
   font-size: 12px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: #8a7a5c;
+  /* #5f5138 on the #f5f5dc page background: 6.98:1 contrast (WCAG AA). */
+  color: #5f5138;
 }
 
 #verse-container {
@@ -68,7 +69,8 @@ h1 {
   margin: 0;
   font-size: 13px;
   font-style: italic;
-  color: #8a7a5c;
+  /* #5f5138 on the #fffdf5 card background: 7.58:1 contrast (WCAG AA). */
+  color: #5f5138;
   overflow-wrap: anywhere;
 }
 
@@ -147,6 +149,7 @@ h1 {
   min-height: 1em;
   font-size: 12.5px;
   line-height: 1.45;
-  color: #6b5d43;
+  /* #5f5138 on the #f5f5dc page background: 6.98:1 contrast (WCAG AA). */
+  color: #5f5138;
   overflow-wrap: anywhere;
 }

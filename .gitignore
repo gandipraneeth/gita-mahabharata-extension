@@ -1,0 +1,5 @@
+# Local compatibility-test captures; not part of the extension.
+compat/
+
+# Built store packages (regenerate with: node scripts/package.mjs)
+*.zip

@@ -16,6 +16,11 @@
   var verses = [];
   var currentIndex = -1;
   var speaking = false;
+  // Generation token guarding async speech starts: Play captures a
+  // token, and playback only begins if it is still current when the
+  // voice lookup resolves. Stop and New Verse invalidate it, so they
+  // cancel a pending start as well as speech already in progress.
+  var speechToken = Logic.createGenerationToken();
 
   document.addEventListener("DOMContentLoaded", init);
 
@@ -43,6 +48,9 @@
     });
     els.stopAudio.addEventListener("click", stopSpeaking);
     els.retry.addEventListener("click", loadVerses);
+    // Closing the popup ends playback; cancel explicitly so no
+    // utterance can outlive the popup on any browser.
+    window.addEventListener("pagehide", stopSpeaking);
 
     setControlsEnabled(false);
     loadVerses();
@@ -80,9 +88,11 @@
         return readState().then(function (state) {
           var today = Logic.dayKey(new Date());
           var isNewDay = !state || state.date !== today;
-          currentIndex = Logic.initialIndex(state, today, verses.length);
+          currentIndex = Logic.initialIndex(state, today, verses);
           renderVerse(isNewDay);
-          saveState(today, currentIndex);
+          // Always re-save: this also migrates legacy {date, index}
+          // state to the current {date, source} format.
+          saveState(today, verses[currentIndex]);
           setControlsEnabled(true);
           noteVoiceAvailability();
         });
@@ -109,10 +119,12 @@
 
   function onNewVerse() {
     if (verses.length === 0) return;
+    // Invalidate any pending speech start before changing the verse,
+    // so audio for the previous verse can never begin afterwards.
     stopSpeaking();
     currentIndex = Logic.pickNextIndex(currentIndex, verses.length);
     renderVerse(false);
-    saveState(Logic.dayKey(new Date()), currentIndex);
+    saveState(Logic.dayKey(new Date()), verses[currentIndex]);
   }
 
   // --- Storage (chrome.storage.local with a localStorage fallback) ---
@@ -139,8 +151,8 @@
     });
   }
 
-  function saveState(date, index) {
-    var state = { date: date, index: index };
+  function saveState(date, verse) {
+    var state = Logic.stateForVerse(date, verse);
     if (
       typeof chrome !== "undefined" &&
       chrome.storage &&
@@ -187,7 +199,15 @@
     // Never let utterances queue up or overlap.
     window.speechSynthesis.cancel();
 
+    // Capture a generation token for this start. If Stop or New Verse
+    // is pressed while the voice lookup is still pending, the token
+    // goes stale and this start is abandoned below.
+    var token = speechToken.begin();
+    speaking = true;
+    els.stopAudio.hidden = false;
+
     pickVoice(preferredLangs).then(function (voice) {
+      if (!speechToken.isCurrent(token)) return;
       var lang;
       if (voice) {
         lang = voice.lang;
@@ -203,13 +223,12 @@
       // Some browsers (notably desktop Chrome) cut off long utterances
       // after roughly 15 seconds, so speak the text in short chunks.
       var chunks = chunkText(text, 180);
-      speaking = true;
-      els.stopAudio.hidden = false;
-      speakChunk(chunks, 0, voice, lang);
+      speakChunk(chunks, 0, voice, lang, token);
     });
   }
 
-  function speakChunk(chunks, index, voice, lang) {
+  function speakChunk(chunks, index, voice, lang, token) {
+    if (!speechToken.isCurrent(token)) return;
     if (!speaking || index >= chunks.length) {
       finishSpeaking();
       return;
@@ -219,9 +238,10 @@
     utterance.lang = lang;
     utterance.rate = 0.9;
     utterance.onend = function () {
-      speakChunk(chunks, index + 1, voice, lang);
+      speakChunk(chunks, index + 1, voice, lang, token);
     };
     utterance.onerror = function (event) {
+      if (!speechToken.isCurrent(token)) return;
       finishSpeaking();
       if (event && event.error && event.error !== "interrupted" && event.error !== "canceled") {
         els.audioNote.textContent =
@@ -282,6 +302,9 @@
   }
 
   function stopSpeaking() {
+    // Invalidate first: a voice lookup still in flight must not start
+    // speaking after the user pressed Stop or New Verse.
+    speechToken.invalidate();
     if ("speechSynthesis" in window) {
       window.speechSynthesis.cancel();
     }
