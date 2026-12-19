@@ -92,6 +92,65 @@ test("initialIndex falls back to daily for invalid saved state", () => {
   );
 });
 
+// --- Dailiness label (isDailyIndex) ---
+// The popup labels the shown verse "Verse of the day" exactly when
+// isDailyIndex(resolvedIndex, today, count) is true, where the
+// resolved index comes from initialIndex on open and from
+// pickNextIndex on New Verse. These tests compose the same calls.
+
+function labelIsDaily(state, todayKey) {
+  const idx = Logic.initialIndex(state, todayKey, verses);
+  return Logic.isDailyIndex(idx, todayKey, verses.length);
+}
+
+test("isDailyIndex is true only for the day's daily index", () => {
+  const daily = Logic.dailyIndex("2026-12-18", verses.length);
+  assert.equal(Logic.isDailyIndex(daily, "2026-12-18", verses.length), true);
+  for (let i = 0; i < verses.length; i++) {
+    if (i !== daily) {
+      assert.equal(Logic.isDailyIndex(i, "2026-12-18", verses.length), false);
+    }
+  }
+  assert.equal(Logic.isDailyIndex(-1, "2026-12-18", verses.length), false);
+  assert.equal(Logic.isDailyIndex(0, "2026-12-18", 0), false);
+});
+
+test("label: first open today is the daily verse", () => {
+  assert.equal(labelIsDaily(null, "2026-12-18"), true);
+});
+
+test("label: same-day reopen of the daily verse stays daily", () => {
+  // Regression: the popup used to label by "was there saved state",
+  // so reopening the same day showed the daily verse labelled
+  // "Another verse".
+  const daily = Logic.dailyIndex("2026-12-18", verses.length);
+  const saved = Logic.stateForVerse("2026-12-18", verses[daily]);
+  assert.equal(labelIsDaily(saved, "2026-12-18"), true);
+});
+
+test("label: after New Verse the verse is not daily", () => {
+  const daily = Logic.dailyIndex("2026-12-18", verses.length);
+  const next = Logic.pickNextIndex(daily, verses.length, () => 0.5);
+  assert.notEqual(next, daily);
+  assert.equal(Logic.isDailyIndex(next, "2026-12-18", verses.length), false);
+});
+
+test("label: reopen after New Verse stays non-daily", () => {
+  const daily = Logic.dailyIndex("2026-12-18", verses.length);
+  const next = Logic.pickNextIndex(daily, verses.length, () => 0.5);
+  const saved = Logic.stateForVerse("2026-12-18", verses[next]);
+  assert.equal(labelIsDaily(saved, "2026-12-18"), false);
+});
+
+test("label: next day returns to that day's daily verse", () => {
+  const daily = Logic.dailyIndex("2026-12-18", verses.length);
+  const next = Logic.pickNextIndex(daily, verses.length, () => 0.5);
+  const saved = Logic.stateForVerse("2026-12-18", verses[next]);
+  const idx = Logic.initialIndex(saved, "2026-12-19", verses);
+  assert.equal(idx, Logic.dailyIndex("2026-12-19", verses.length));
+  assert.equal(labelIsDaily(saved, "2026-12-19"), true);
+});
+
 test("stateForVerse persists {date, source}, not an array index", () => {
   const state = Logic.stateForVerse("2026-12-18", verses[2]);
   assert.deepEqual(state, { date: "2026-12-18", source: verses[2].source });

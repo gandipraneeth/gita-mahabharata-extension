@@ -64,6 +64,9 @@
 
   function loadVerses() {
     els.errorNote.hidden = true;
+    // Neutral label until a verse has loaded: "Verse of the day"
+    // would be wrong above the loading text or an error message.
+    els.kind.textContent = "Daily verse";
     els.sanskrit.textContent = "Loading…";
     els.translation.textContent = "Loading…";
     els.source.textContent = "";
@@ -87,9 +90,14 @@
         }
         return readState().then(function (state) {
           var today = Logic.dayKey(new Date());
-          var isNewDay = !state || state.date !== today;
           currentIndex = Logic.initialIndex(state, today, verses);
-          renderVerse(isNewDay);
+          // Label by whether the resolved verse IS today's daily
+          // verse, not by whether saved state existed. On a same-day
+          // reopen the saved verse is shown; when it is the daily
+          // verse the label must stay "Verse of the day".
+          renderVerse(
+            Logic.isDailyIndex(currentIndex, today, verses.length)
+          );
           // Always re-save: this also migrates legacy {date, index}
           // state to the current {date, source} format.
           saveState(today, verses[currentIndex]);
@@ -100,6 +108,9 @@
       .catch(function (error) {
         console.error("Error loading verses:", error);
         // Show an inline error with Retry; keep the verse elements intact.
+        // Keep the neutral label: no verse is shown, so claiming
+        // "Verse of the day" above the error would be misleading.
+        els.kind.textContent = "Daily verse";
         els.sanskrit.textContent = "The verses could not be loaded.";
         els.translation.textContent = "";
         els.source.textContent = "";
@@ -123,7 +134,16 @@
     // so audio for the previous verse can never begin afterwards.
     stopSpeaking();
     currentIndex = Logic.pickNextIndex(currentIndex, verses.length);
-    renderVerse(false);
+    // pickNextIndex never repeats the current verse, so this is
+    // "Another verse" in practice; deriving it from isDailyIndex
+    // keeps the label correct even for a single-verse list.
+    renderVerse(
+      Logic.isDailyIndex(
+        currentIndex,
+        Logic.dayKey(new Date()),
+        verses.length
+      )
+    );
     saveState(Logic.dayKey(new Date()), verses[currentIndex]);
   }
 
@@ -205,6 +225,10 @@
     var token = speechToken.begin();
     speaking = true;
     els.stopAudio.hidden = false;
+    // Clear any note left over from a previous playback while the
+    // voice lookup is pending; the lookup sets a fresh note (or
+    // leaves it clear) when it resolves.
+    els.audioNote.textContent = "";
 
     pickVoice(preferredLangs).then(function (voice) {
       if (!speechToken.isCurrent(token)) return;
@@ -308,6 +332,11 @@
     if ("speechSynthesis" in window) {
       window.speechSynthesis.cancel();
     }
+    // Clear the audio note: when Stop lands during the pending
+    // voice-lookup window, the abandoned start never updates the
+    // note, so without this a stale message from an earlier
+    // playback would stay on screen.
+    els.audioNote.textContent = "";
     finishSpeaking();
   }
 

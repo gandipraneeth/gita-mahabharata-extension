@@ -53,6 +53,18 @@
     return hashString(key) % count;
   }
 
+  // Whether a resolved verse index IS the daily verse for a day key.
+  // Dailiness is a property of the verse being shown, not of whether
+  // saved state existed: reopening the popup later the same day shows
+  // the saved verse, and when that saved verse is the daily one it
+  // must still be labelled "Verse of the day". Compare the resolved
+  // index (initialIndex resolves saved state by source) against
+  // dailyIndex for the same day.
+  function isDailyIndex(index, key, count) {
+    if (!Number.isInteger(index) || index < 0) return false;
+    return index === dailyIndex(key, count);
+  }
+
   // Pick a random index different from `currentIndex` (no immediate repeats).
   // Offset method: choose an offset uniformly from 1..count-1 and step
   // forward from the current index, so every other verse is equally likely.
@@ -152,6 +164,7 @@
     dayKey: dayKey,
     hashString: hashString,
     dailyIndex: dailyIndex,
+    isDailyIndex: isDailyIndex,
     pickNextIndex: pickNextIndex,
     indexOfSource: indexOfSource,
     stateForVerse: stateForVerse,
